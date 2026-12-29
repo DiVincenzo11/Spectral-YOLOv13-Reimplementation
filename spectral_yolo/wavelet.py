@@ -44,7 +44,12 @@ class WaveletGate(nn.Module):
         return self.idwt((ll, [bands]))[..., :height, :width]
 
     def forward(self, x):
-        return self._filter(x, 0)
+        # pytorch_wavelets saves float32 filter buffers for its custom backward.
+        # Autocasting its convolutions to fp16 otherwise produces a dtype mismatch
+        # during IDWT backward on CUDA. Keep this subtree in fp32, then restore
+        # the incoming feature dtype for the surrounding AMP network.
+        with torch.autocast(device_type=x.device.type, enabled=False):
+            return self._filter(x.float(), 0).to(x.dtype)
 
 
 class WIONeck(nn.Module):
@@ -84,8 +89,9 @@ class SpectralAugment(nn.Module):
         self.idwt = DWTInverse(wave='db4', mode='symmetric')
 
     def forward(self, images):
-        ll, yh = self.dwt(images)
-        factor = torch.empty(images.shape[0], 1, 1, 1, device=images.device).uniform_(0.5, 2.0)
-        details = torch.stack((yh[0][:, :, 0], yh[0][:, :, 1], yh[0][:, :, 2] * factor), 2)
-        out = self.idwt((ll, [details]))
-        return out[..., :images.shape[-2], :images.shape[-1]].clamp(0, 1)
+        with torch.autocast(device_type=images.device.type, enabled=False):
+            ll, yh = self.dwt(images.float())
+            factor = torch.empty(images.shape[0], 1, 1, 1, device=images.device).uniform_(0.5, 2.0)
+            details = torch.stack((yh[0][:, :, 0], yh[0][:, :, 1], yh[0][:, :, 2] * factor), 2)
+            out = self.idwt((ll, [details]))
+            return out[..., :images.shape[-2], :images.shape[-1]].clamp(0, 1).to(images.dtype)

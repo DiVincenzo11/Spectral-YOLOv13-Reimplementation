@@ -1,4 +1,10 @@
-# Spectral-YOLOv13 — 论文重建版 v0.1.0
+# Spectral-YOLOv13 · RF100 experiment preview
+
+This branch adds a [benchmark for coral growth-form detection](docs/REAL_RF100_EXPERIMENT.md) on public RF100 images. It includes data preparation, three detector variants, evaluation and tests. Full training was paused. No final scores, weights, dataset images or private logs are included.
+
+The benchmark evaluates growth forms. The paper studied coral health and forecasting on a different dataset. For the original public reimplementation, see [main](https://github.com/DiVincenzo11/Spectral-YOLOv13-Reimplementation/tree/main).
+
+## Spectral-YOLOv13 — 论文重建版 v0.1.0
 
 > **版本状态：非官方论文方法重建 / 软件流程验证。** 原始数据与权重缺失，尚未复现论文的真实珊瑚实验指标。合成数据结果仅用于程序验证，不能用作论文性能证据。版本详情见 [v0.1.0 发布说明](docs/RELEASE_v0.1.0.md)。
 >

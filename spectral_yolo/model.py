@@ -109,6 +109,9 @@ class SpectralYOLO(nn.Module):
     def forward(self, images):
         return self.head(self.features(images))
 
+    def decode(self, raw):
+        return self.head.decode(raw)
+
     def forecast_images(self, images, output_size=None, detach_backbone=None):
         if self.forecast is None:
             raise RuntimeError('Bio-Mamba disabled by this ablation configuration')
@@ -134,6 +137,10 @@ def config_channels(scale):
 def load_checkpoint(path, device='cpu'):
     # Own checkpoints contain tensors, dicts and primitives only.
     checkpoint = torch.load(path, map_location=device, weights_only=True)
-    model = SpectralYOLO(checkpoint['config']).to(device)
+    if checkpoint['config']['model'].get('detector') == 'native':
+        from .baseline import NativeYOLO
+        model = NativeYOLO(checkpoint['config']).to(device)
+    else:
+        model = SpectralYOLO(checkpoint['config']).to(device)
     model.load_state_dict(checkpoint['model'], strict=True)
     return model, checkpoint

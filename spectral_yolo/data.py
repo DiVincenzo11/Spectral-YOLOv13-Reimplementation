@@ -11,6 +11,11 @@ from ultralytics.data.dataset import YOLODataset
 from .model import read_config
 
 
+def seed_worker(_):
+    seed=torch.initial_seed() % 2**32
+    random.seed(seed);np.random.seed(seed)
+
+
 def detection_loader(data_yaml, config, split='train', batch_size=None):
     spec = read_config(data_yaml)
     names = spec['names']
@@ -35,6 +40,8 @@ def detection_loader(data_yaml, config, split='train', batch_size=None):
                           stride=32, pad=0.0, prefix=f'{split}: ')
     loader = DataLoader(dataset, batch_size=batch_size or settings['batch_size'],
                          shuffle=split == 'train', num_workers=settings.get('workers', 0),
+                         persistent_workers=settings.get('workers', 0)>0,
+                         pin_memory=settings.get('pin_memory', False),worker_init_fn=seed_worker,
                          collate_fn=YOLODataset.collate_fn, generator=torch.Generator().manual_seed(config['seed']))
     return loader
 

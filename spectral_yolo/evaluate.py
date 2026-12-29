@@ -24,7 +24,7 @@ def evaluate(args):
         metrics = DetectionMetrics(cfg['classes'])
         for batch in loader:
             batch = move_detection(batch, args.device)
-            boxes, scores = model.head.decode(model(batch['img']))
+            boxes, scores = model.decode(model(batch['img']))
             results = postprocess(boxes, scores, args.conf)
             h, w = batch['img'].shape[-2:]
             for i, prediction in enumerate(results):

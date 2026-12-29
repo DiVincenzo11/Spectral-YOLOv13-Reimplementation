@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 import torch
 from .model import load_checkpoint
 from .metrics import postprocess
@@ -15,26 +15,29 @@ def predict(args):
     model, saved = load_checkpoint(args.checkpoint, args.device)
     if saved.get('task') == 'forecast':
         raise ValueError('Forecast-only checkpoint does not establish a trained detector.')
-    if model.head.use_prototypes and not model.head.bank.seen.any():
+    head = getattr(model, 'head', None)
+    if getattr(head, 'use_prototypes', False) and not head.bank.seen.any():
         raise ValueError('Prototype bank is uninitialized; train before running detection.')
     model.eval()
-    image = Image.open(args.image).convert('RGB')
+    with Image.open(args.image) as raw_image:
+        image = ImageOps.exif_transpose(raw_image).convert('RGB')
     size = model.config['train']['image_size']
-    array = np.asarray(image.resize((size, size))).copy()
+    from ultralytics.data.augment import LetterBox
+    from ultralytics.utils.ops import scale_boxes
+    array = LetterBox(new_shape=(size, size), auto=False, stride=32)(image=np.asarray(image)).copy()
     tensor = torch.from_numpy(array).permute(2, 0, 1)[None].float().to(args.device) / 255
-    boxes, scores = model.head.decode(model(tensor))
+    boxes, scores = model.decode(model(tensor))
     rows = postprocess(boxes, scores, args.conf)[0].cpu()
     width, height = image.size
-    rows[:, [0, 2]] *= width / size; rows[:, [1, 3]] *= height / size
-    rows[:, [0, 2]] = rows[:, [0, 2]].clamp(0, width)
-    rows[:, [1, 3]] = rows[:, [1, 3]].clamp(0, height)
+    rows[:, :4] = scale_boxes((size, size), rows[:, :4], (height, width))
     draw = ImageDraw.Draw(image)
     palette = ['#24a563', '#eca733', '#dc5655', '#8e8e8e']
     detections = []
     for x1, y1, x2, y2, confidence, cls in rows.tolist():
         label = model.config['classes'][int(cls)]
-        draw.rectangle((x1, y1, x2, y2), outline=palette[int(cls)], width=2)
-        draw.text((x1, max(0, y1 - 12)), f'{label} {confidence:.3f}', fill=palette[int(cls)])
+        color = palette[int(cls) % len(palette)]
+        draw.rectangle((x1, y1, x2, y2), outline=color, width=2)
+        draw.text((x1, max(0, y1 - 12)), f'{label} {confidence:.3f}', fill=color)
         detections.append({'class': label, 'score': confidence, 'xyxy': [x1, y1, x2, y2]})
     draw.rectangle((0, 0, width, 19), fill='black')
     draw.text((3, 3), 'PAPER REIMPLEMENTATION - supplied checkpoint', fill='white')

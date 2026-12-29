@@ -19,3 +19,4 @@ ultralytics-thop>=2
 huggingface-hub>=0.23
 requests>=2.31
 pytest>=8
+pycocotools==2.0.11
